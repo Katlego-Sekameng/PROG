@@ -1,0 +1,140 @@
+package medicare;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MedicareTest {
+
+    private Bed bed;
+    private BedManager bedManager;
+    private HospitalSystem hospitalSystem;
+
+    @BeforeEach
+    void setUp() {
+        bed = new Bed(101);
+        bedManager = new BedManager(3);
+        hospitalSystem = new HospitalSystem();
+    }
+
+    // --- Bed Tests ---
+
+    @Test
+    void testBedInitialization() {
+        assertEquals(101, bed.getBedNumber());
+        assertFalse(bed.isOccupied());
+        assertEquals(-1, bed.getPatientId());
+        assertEquals("Bed 101 - Available", bed.toString());
+    }
+
+    @Test
+    void testBedAssignToSuccessAndFailure() {
+        assertTrue(bed.assignTo(1001));
+        assertTrue(bed.isOccupied());
+        assertEquals(1001, bed.getPatientId());
+        assertEquals("Bed 101 - Occupied by patient 1001", bed.toString());
+
+        // Assigning an already occupied bed should fail
+        assertFalse(bed.assignTo(1002));
+    }
+
+    @Test
+    void testBedReleaseSuccessAndFailure() {
+        // Releasing an available bed should fail
+        assertFalse(bed.release());
+
+        bed.assignTo(1001);
+        assertTrue(bed.release());
+        assertFalse(bed.isOccupied());
+        assertEquals(-1, bed.getPatientId());
+    }
+
+    // --- BedManager Tests ---
+
+    @Test
+    void testBedManagerInitialization() {
+        assertNotNull(bedManager.findBed(1));
+        assertNotNull(bedManager.findBed(2));
+        assertNotNull(bedManager.findBed(3));
+        assertNull(bedManager.findBed(4));
+    }
+
+    @Test
+    void testFindAvailableBed() {
+        Bed available = bedManager.findAvailableBed();
+        assertNotNull(available);
+        assertEquals(1, available.getBedNumber());
+
+        bedManager.assignBed(1001);
+        bedManager.assignBed(1002);
+        bedManager.assignBed(1003);
+
+        assertNull(bedManager.findAvailableBed());
+    }
+
+    @Test
+    void testAssignAndReleaseBedInManager() {
+        assertTrue(bedManager.assignBed(1001));
+        assertTrue(bedManager.findBed(1).isOccupied());
+
+        assertTrue(bedManager.releaseBed(1));
+        assertFalse(bedManager.findBed(1).isOccupied());
+
+        // Release non-existent or already released bed
+        assertFalse(bedManager.releaseBed(1));
+        assertFalse(bedManager.releaseBed(99));
+    }
+
+    // --- Doctor Tests ---
+
+    @Test
+    void testDoctorCreationAndToString() {
+        Doctor doctor = new Doctor(501, "Thabo Mokoena", "General Medicine");
+        assertEquals(501, doctor.getDoctorId());
+        assertEquals("Thabo Mokoena", doctor.getDoctorName());
+        assertEquals("General Medicine", doctor.getSpeciality());
+        assertEquals("ID: 501 | Dr Thabo Mokoena | Speciality: General Medicine", doctor.toString());
+    }
+
+    // --- Patient Tests ---
+
+    @Test
+    void testPatientCreationAndToString() {
+        Patient patient = new Patient(1001, "John Doe", 30, "Flu");
+        assertEquals(1001, patient.getPatientId());
+        assertEquals("John Doe", patient.getPatientName());
+        assertEquals(30, patient.getAge());
+        assertEquals("Flu", patient.getCondition());
+        assertEquals("ID: 1001 | Name: John Doe | Age: 30 | Condition: Flu", patient.toString());
+    }
+
+    // --- HospitalSystem Tests ---
+
+    @Test
+    void testRegisterPatientAndDoctor() {
+        Patient p1 = hospitalSystem.registerPatient("Alice", 25, "Fever");
+        Patient p2 = hospitalSystem.registerPatient("Bob", 40, "Fracture");
+
+        assertEquals(1001, p1.getPatientId());
+        assertEquals(1002, p2.getPatientId());
+        assertEquals(p1, hospitalSystem.findPatient(1001));
+
+        Doctor d1 = hospitalSystem.registerDoctor("Lerato Dlamini", "Paediatrics");
+        assertEquals(501, d1.getDoctorId());
+    }
+
+    @Test
+    void testAdmitAndDischargePatient() {
+        Patient p1 = hospitalSystem.registerPatient("Alice", 25, "Fever");
+
+        hospitalSystem.admitPatient(p1.getPatientId());
+        Bed bed1 = hospitalSystem.getBedManager().findBed(1);
+
+        assertTrue(bed1.isOccupied());
+        assertEquals(p1.getPatientId(), bed1.getPatientId());
+
+        hospitalSystem.dischargePatient(1);
+        assertFalse(bed1.isOccupied());
+    }
+}
